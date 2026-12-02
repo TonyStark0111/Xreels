@@ -28,7 +28,7 @@ export default async function BlueFilmsPage({
         {films.map((film) => (
           <Link key={film.id} href={`/blue-films/${film.id}`} className="film-card">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className="film-thumb" src={film.thumb} alt={film.title} loading="lazy" />
+            <img className="film-thumb" src={film.thumb} alt={film.title} loading="lazy" referrerPolicy="no-referrer" />
             {film.duration && <span className="film-duration">{film.duration}</span>}
             <span className="film-title">{film.title}</span>
           </Link>

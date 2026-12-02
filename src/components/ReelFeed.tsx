@@ -168,6 +168,10 @@ export default function ReelFeed({ apiBase, emptyText }: Props) {
                   else videoRefs.current.delete(reel.id);
                 }}
                 className="slide-video"
+                // No referrerPolicy prop here: React 18 types lack it for
+                // <video>. The document-wide <meta name="referrer"
+                // content="no-referrer"> in layout.tsx covers video and
+                // poster fetches (RedGIFs' CDN 403s our Referer).
                 src={near ? reel.videoUrl : undefined}
                 poster={reel.poster || undefined}
                 muted={muted}
@@ -208,6 +212,7 @@ export default function ReelFeed({ apiBase, emptyText }: Props) {
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       className="creator-avatar"
+                      referrerPolicy="no-referrer"
                       src={reel.avatar}
                       alt=""
                       loading="lazy"
