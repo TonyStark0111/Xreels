@@ -57,6 +57,13 @@ a { color: var(--fog); text-decoration: none; }
   white-space: nowrap;
 }
 .pill.is-active { background: var(--ember); color: #140806; border-color: transparent; }
+.pills-wrap { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.quality-row {
+  pointer-events: auto;
+  display: flex; align-items: center; gap: 5px; flex-wrap: wrap; justify-content: flex-end;
+}
+.quality-label { font-size: 11px; font-weight: 700; color: var(--fog-dim); text-shadow: 0 1px 6px rgba(0,0,0,.7); }
+.pill--quality { font-size: 11.5px; padding: 4px 10px; cursor: pointer; font-family: inherit; }
 
 /* ---------- age gate ---------- */
 .gate {

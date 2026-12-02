@@ -3,6 +3,13 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FeedPage, Reel } from "@/lib/types";
+import {
+  QUALITY_EVENT,
+  readQuality,
+  resolveQuality,
+  type Quality,
+  type ResolvedQuality,
+} from "@/lib/quality";
 
 // ---------------------------------------------------------------------------
 // Vertical snap-scroll reel feed (TikTok/Reels style).
@@ -31,11 +38,47 @@ export default function ReelFeed({ apiBase, emptyText }: Props) {
   const [toast, setToast] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [quality, setQualityState] = useState<Quality>("auto");
+  const [resolved, setResolved] = useState<ResolvedQuality>("hd");
+  const resumeAtRef = useRef<number | null>(null);
+
+  // Quality choice comes from the top-bar pills (localStorage + event).
+  useEffect(() => {
+    const apply = (q: Quality) => {
+      // Remember where the current reel was, so the switch doesn't
+      // restart it from zero.
+      const activeReel = itemsRef.current[activeRef.current];
+      const video = activeReel
+        ? videoRefs.current.get(activeReel.id)
+        : undefined;
+      if (video && video.currentTime > 0) {
+        resumeAtRef.current = video.currentTime;
+      }
+      setQualityState(q);
+      setResolved(resolveQuality(q));
+    };
+    apply(readQuality());
+    const onEvent = (e: Event) =>
+      apply((e as CustomEvent<Quality>).detail || readQuality());
+    window.addEventListener(QUALITY_EVENT, onEvent);
+    return () => window.removeEventListener(QUALITY_EVENT, onEvent);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const pickUrl = useCallback(
+    (reel: Reel) =>
+      resolved === "sd" ? reel.sdUrl || reel.videoUrl : reel.videoUrl,
+    [resolved],
+  );
 
   const nextPageRef = useRef<number | null>(1);
   const loadingRef = useRef(false);
   const feedRef = useRef<HTMLDivElement>(null);
   const videoRefs = useRef(new Map<string, HTMLVideoElement>());
+  const itemsRef = useRef<Reel[]>([]);
+  itemsRef.current = items;
+  const activeRef = useRef(0);
+  activeRef.current = active;
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const showToast = useCallback((msg: string) => {
@@ -172,13 +215,19 @@ export default function ReelFeed({ apiBase, emptyText }: Props) {
                 // <video>. The document-wide <meta name="referrer"
                 // content="no-referrer"> in layout.tsx covers video and
                 // poster fetches (RedGIFs' CDN 403s our Referer).
-                src={near ? reel.videoUrl : undefined}
+                src={near ? pickUrl(reel) : undefined}
                 poster={reel.poster || undefined}
                 muted={muted}
                 loop
                 playsInline
                 preload={i === active ? "auto" : near ? "metadata" : "none"}
                 onClick={() => togglePause(reel)}
+                onLoadedMetadata={(e) => {
+                  if (resumeAtRef.current !== null && i === activeRef.current) {
+                    e.currentTarget.currentTime = resumeAtRef.current;
+                    resumeAtRef.current = null;
+                  }
+                }}
               />
               {pausedId === reel.id && (
                 <div className="pause-icon" aria-hidden="true">
