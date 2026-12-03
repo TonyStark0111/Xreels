@@ -11,6 +11,10 @@ export interface Reel {
   tags: string[];
   views: number | null;
   createdAt: number | null; // unix seconds
+  /** External creator profile (non-RedGIFs sources, e.g. xHamster). */
+  profileUrl?: string | null;
+  /** Canonical watch page on the source site (used for sharing). */
+  sourceUrl?: string | null;
 }
 
 export interface FeedPage {

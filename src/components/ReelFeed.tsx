@@ -37,7 +37,7 @@ const SEEN_KEY = "xreels_seen_v1";
 const SEEN_CAP = 400;
 
 function shareUrl(reel: Reel): string {
-  return `https://www.redgifs.com/watch/${reel.id}`;
+  return reel.sourceUrl || `https://www.redgifs.com/watch/${reel.id}`;
 }
 
 export default function ReelFeed({ apiBase, emptyText, freshMode }: Props) {
@@ -344,26 +344,51 @@ export default function ReelFeed({ apiBase, emptyText, freshMode }: Props) {
                 </button>
               </div>
               <div className="slide-meta">
-                <Link
-                  href={`/creator/${encodeURIComponent(reel.userName)}`}
-                  className="creator-chip"
-                >
-                  {reel.avatar ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      className="creator-avatar"
-                      referrerPolicy="no-referrer"
-                      src={reel.avatar}
-                      alt=""
-                      loading="lazy"
-                    />
-                  ) : (
-                    <span className="creator-avatar creator-avatar--letter">
-                      {(reel.userName || "?").slice(0, 1).toUpperCase()}
-                    </span>
-                  )}
-                  <span>@{reel.userName}</span>
-                </Link>
+                {reel.profileUrl ? (
+                  <a
+                    href={reel.profileUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="creator-chip"
+                  >
+                    {reel.avatar ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        className="creator-avatar"
+                        referrerPolicy="no-referrer"
+                        src={reel.avatar}
+                        alt=""
+                        loading="lazy"
+                      />
+                    ) : (
+                      <span className="creator-avatar creator-avatar--letter">
+                        {(reel.userName || "?").slice(0, 1).toUpperCase()}
+                      </span>
+                    )}
+                    <span>@{reel.userName}</span>
+                  </a>
+                ) : (
+                  <Link
+                    href={`/creator/${encodeURIComponent(reel.userName)}`}
+                    className="creator-chip"
+                  >
+                    {reel.avatar ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        className="creator-avatar"
+                        referrerPolicy="no-referrer"
+                        src={reel.avatar}
+                        alt=""
+                        loading="lazy"
+                      />
+                    ) : (
+                      <span className="creator-avatar creator-avatar--letter">
+                        {(reel.userName || "?").slice(0, 1).toUpperCase()}
+                      </span>
+                    )}
+                    <span>@{reel.userName}</span>
+                  </Link>
+                )}
                 {reel.tags.length > 0 && (
                   <div className="tag-row">
                     {reel.tags.slice(0, 3).map((tag) => (
