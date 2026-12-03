@@ -17,10 +17,7 @@ const QUALITY_PILLS: { value: Quality; label: string }[] = [
 ];
 
 const PILLS: { href: string; label: string; match: (p: string) => boolean }[] = [
-  { href: "/", label: "Home", match: (p) => p === "/" },
-  { href: "/desi", label: "Desi", match: (p) => p.startsWith("/desi") },
-  { href: "/search", label: "Search", match: (p) => p.startsWith("/search") || p.startsWith("/creator") },
-  { href: "/blue-films", label: "Blue Films", match: (p) => p.startsWith("/blue-films") },
+  { href: "/", label: "Home", match: (p) => p === "/" || p.startsWith("/creator") },
 ];
 
 export default function TopBar() {
@@ -29,11 +26,7 @@ export default function TopBar() {
   useEffect(() => {
     setQuality(readQuality());
   }, []);
-  const isFeedPage =
-    pathname === "/" ||
-    pathname.startsWith("/desi") ||
-    pathname.startsWith("/search") ||
-    pathname.startsWith("/creator");
+  const isFeedPage = pathname === "/" || pathname.startsWith("/creator");
   return (
     <header className="topbar">
       <Link href="/" className="wordmark">

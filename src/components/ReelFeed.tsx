@@ -276,13 +276,9 @@ export default function ReelFeed({ apiBase, emptyText }: Props) {
                 {reel.tags.length > 0 && (
                   <div className="tag-row">
                     {reel.tags.slice(0, 3).map((tag) => (
-                      <Link
-                        key={tag}
-                        className="tag-chip"
-                        href={`/search?q=${encodeURIComponent(tag)}`}
-                      >
+                      <span key={tag} className="tag-chip">
                         #{tag}
-                      </Link>
+                      </span>
                     ))}
                   </div>
                 )}

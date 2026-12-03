@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   title: `${SITE_NAME} — Adult Reels`,
   description: `${SITE_NAME} — ${SITE_TAGLINE} Watch adult reels. Free to browse, 18+ only.`,
   manifest: "/manifest.webmanifest",
-  // RedGIFs / XDesiX CDNs 403 any request whose Referer is this site
+  // RedGIFs' CDN 403s any request whose Referer is this site
   // (hotlink protection) — verified live. Sending no referrer at all
   // makes videos, posters, avatars and thumbs load.
   referrer: "no-referrer",

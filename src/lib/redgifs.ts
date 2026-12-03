@@ -176,21 +176,3 @@ export async function getCreatorFeed(
   const data = await apiGetCached(`/users/${name}/search?${params.toString()}`);
   return toFeedPage(data, Math.max(1, page));
 }
-
-export interface Niche {
-  id: string;
-  name: string;
-  gifs: number;
-}
-
-export async function getNiches(count = 24): Promise<Niche[]> {
-  const data = await apiGetCached(`/niches?count=${count}&page=1`);
-  const list: any[] = Array.isArray(data?.niches) ? data.niches : [];
-  return list
-    .filter((n) => n?.id && n?.name)
-    .map((n) => ({
-      id: String(n.id),
-      name: String(n.name),
-      gifs: typeof n.gifs === "number" ? n.gifs : 0,
-    }));
-}

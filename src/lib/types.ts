@@ -20,23 +20,3 @@ export interface FeedPage {
   total: number | null;
   nextPage: number | null;
 }
-
-export interface Film {
-  id: string;
-  slug: string;
-  title: string;
-  thumb: string;
-  duration: string | null;
-  pageUrl: string;
-  embedUrl: string;
-}
-
-export interface FilmPage {
-  items: Film[];
-  page: number;
-  nextPage: number | null;
-}
-
-export interface FilmDetail extends Film {
-  preview: string | null;
-}
