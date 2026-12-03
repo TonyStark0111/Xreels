@@ -12,9 +12,19 @@ export async function GET(req: NextRequest) {
   const page = Number(sp.get("page") || "1") || 1;
   try {
     const data = await getFeed({ q, order, page });
-    return NextResponse.json(data, {
-      headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120" },
-    });
+    // Shuffle every response: RedGIFs trending is deterministic, so
+    // without this every visitor sees the same reels in the same
+    // order on every visit. no-store so the CDN never pins one
+    // shuffled order for everyone.
+    const items = [...data.items];
+    for (let i = items.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [items[i], items[j]] = [items[j], items[i]];
+    }
+    return NextResponse.json(
+      { ...data, items },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   } catch (e: any) {
     return NextResponse.json(
       { error: "FEED_UNAVAILABLE", message: String(e?.message || e) },

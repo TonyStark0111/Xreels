@@ -24,13 +24,23 @@ interface Props {
   /** API base URL; `page` is appended, e.g. "/api/feed?order=trending" */
   apiBase: string;
   emptyText?: string;
+  /**
+   * Home feed freshness: start at a random page, walk a rotated page
+   * queue, and skip reels this device has already been shown (kept in
+   * localStorage) so repeat visits don't replay the same videos in
+   * the same order.
+   */
+  freshMode?: boolean;
 }
+
+const SEEN_KEY = "xreels_seen_v1";
+const SEEN_CAP = 400;
 
 function shareUrl(reel: Reel): string {
   return `https://www.redgifs.com/watch/${reel.id}`;
 }
 
-export default function ReelFeed({ apiBase, emptyText }: Props) {
+export default function ReelFeed({ apiBase, emptyText, freshMode }: Props) {
   const [items, setItems] = useState<Reel[]>([]);
   const [active, setActive] = useState(0);
   const [muted, setMuted] = useState(true);
@@ -72,6 +82,8 @@ export default function ReelFeed({ apiBase, emptyText }: Props) {
   );
 
   const nextPageRef = useRef<number | null>(1);
+  const pageQueueRef = useRef<number[] | null>(null);
+  const seenRef = useRef<Set<string> | null>(null);
   const loadingRef = useRef(false);
   const feedRef = useRef<HTMLDivElement>(null);
   const videoRefs = useRef(new Map<string, HTMLVideoElement>());
@@ -87,28 +99,105 @@ export default function ReelFeed({ apiBase, emptyText }: Props) {
     toastTimer.current = setTimeout(() => setToast(null), 1800);
   }, []);
 
-  const loadMore = useCallback(async () => {
-    const page = nextPageRef.current;
-    if (page === null || loadingRef.current) return;
-    loadingRef.current = true;
+  // freshMode setup, done lazily on the first load: a rotated page
+  // queue starting at a random page, plus this device's seen set.
+  const initFresh = useCallback(() => {
+    if (!freshMode || pageQueueRef.current !== null) return;
+    const start = 1 + Math.floor(Math.random() * 8); // pages 1..8
+    const queue: number[] = [];
+    for (let p = start; p < start + 12; p++) queue.push(p);
+    for (let p = 1; p < start; p++) queue.push(p);
+    pageQueueRef.current = queue;
+    const seen = new Set<string>();
     try {
-      const sep = apiBase.includes("?") ? "&" : "?";
-      const res = await fetch(`${apiBase}${sep}page=${page}`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = (await res.json()) as FeedPage;
-      setItems((prev) => {
-        const seen = new Set(prev.map((r) => r.id));
-        return [...prev, ...data.items.filter((r) => !seen.has(r.id))];
-      });
-      nextPageRef.current = data.nextPage;
+      const raw = window.localStorage.getItem(SEEN_KEY);
+      if (raw) for (const id of JSON.parse(raw)) seen.add(String(id));
+    } catch {}
+    seenRef.current = seen;
+  }, [freshMode]);
+
+  const persistSeen = useCallback(() => {
+    if (!seenRef.current) return;
+    try {
+      const arr = Array.from(seenRef.current).slice(-SEEN_CAP);
+      window.localStorage.setItem(SEEN_KEY, JSON.stringify(arr));
+    } catch {}
+  }, []);
+
+  const loadMore = useCallback(async () => {
+    if (loadingRef.current) return;
+    initFresh();
+    const queue = freshMode ? pageQueueRef.current : null;
+    if (freshMode) {
+      if (!queue || queue.length === 0) return;
+    } else if (nextPageRef.current === null) {
+      return;
+    }
+    loadingRef.current = true;
+    let firstPageTried: number | null = null;
+    try {
+      // In freshMode, keep fetching until at least one unseen reel is
+      // appended (or the queue runs out) — a whole page can already
+      // have been shown on a previous visit.
+      for (let attempt = 0; attempt < 6; attempt++) {
+        let page: number;
+        if (freshMode) {
+          if (!queue || queue.length === 0) break;
+          page = queue.shift()!;
+        } else {
+          if (nextPageRef.current === null) break;
+          page = nextPageRef.current;
+        }
+        if (firstPageTried === null) firstPageTried = page;
+        const sep = apiBase.includes("?") ? "&" : "?";
+        const res = await fetch(`${apiBase}${sep}page=${page}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = (await res.json()) as FeedPage;
+        if (!freshMode) {
+          nextPageRef.current = data.nextPage;
+          setItems((prev) => {
+            const have = new Set(prev.map((r) => r.id));
+            return [...prev, ...data.items.filter((r) => !have.has(r.id))];
+          });
+          break;
+        }
+        // Drop queue pages beyond the real page count.
+        if (data.pages && queue) {
+          for (let i = queue.length - 1; i >= 0; i--) {
+            if (queue[i] > data.pages) queue.splice(i, 1);
+          }
+        }
+        const have = new Set(itemsRef.current.map((r) => r.id));
+        let fresh = data.items.filter(
+          (r) => !have.has(r.id) && !seenRef.current?.has(r.id),
+        );
+        if (fresh.length === 0 && data.items.length > 0 && queue && queue.length === 0) {
+          // Everything left was already seen on earlier visits —
+          // reset the seen memory and start showing them again
+          // rather than leaving an empty feed.
+          seenRef.current?.clear();
+          persistSeen();
+          fresh = data.items.filter((r) => !have.has(r.id));
+        }
+        if (fresh.length === 0) continue;
+        for (const r of fresh) seenRef.current?.add(r.id);
+        persistSeen();
+        setItems((prev) => {
+          const haveNow = new Set(prev.map((r) => r.id));
+          return [...prev, ...fresh.filter((r) => !haveNow.has(r.id))];
+        });
+        break;
+      }
       setError(null);
     } catch {
-      if (page === 1) setError("Couldn't load the feed. Try again.");
+      if (firstPageTried !== null && itemsRef.current.length === 0) {
+        setError("Couldn't load the feed. Try again.");
+      }
     } finally {
       loadingRef.current = false;
       setLoading(false);
     }
-  }, [apiBase]);
+  }, [apiBase, freshMode, initFresh, persistSeen]);
 
   useEffect(() => {
     loadMore();
@@ -185,6 +274,8 @@ export default function ReelFeed({ apiBase, emptyText }: Props) {
           className="retry-btn"
           onClick={() => {
             nextPageRef.current = 1;
+            pageQueueRef.current = null;
+            seenRef.current = null;
             setLoading(true);
             loadMore();
           }}
