@@ -20,9 +20,12 @@ export async function GET(req: Request) {
       { ...data, items },
       { headers: { "Cache-Control": "no-store" } },
     );
-  } catch {
+  } catch (err) {
     return NextResponse.json(
-      { error: "pinporn_upstream_failed" },
+      {
+        error: "pinporn_upstream_failed",
+        detail: err instanceof Error ? err.message : String(err),
+      },
       { status: 502, headers: { "Cache-Control": "no-store" } },
     );
   }

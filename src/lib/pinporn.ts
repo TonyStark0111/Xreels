@@ -62,7 +62,15 @@ export async function getPinpornFeed(page: number): Promise<FeedPage> {
   const res = await fetch(
     `https://pin.porn/api/videoInfo/?ipp=${PER_PAGE}&from_video=${cursor}`,
     {
-      headers: { "User-Agent": UA, Accept: "application/json" },
+      headers: {
+        "User-Agent": UA,
+        Accept: "application/json, text/plain, */*",
+        "Accept-Language": "en-US,en;q=0.9",
+        Referer: "https://pin.porn/",
+        "Sec-Fetch-Dest": "empty",
+        "Sec-Fetch-Mode": "cors",
+        "Sec-Fetch-Site": "same-origin",
+      },
       cache: "no-store",
     },
   );
