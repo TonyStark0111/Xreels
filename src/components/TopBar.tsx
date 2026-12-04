@@ -20,6 +20,7 @@ const PILLS: { href: string; label: string; match: (p: string) => boolean }[] = 
   { href: "/", label: "Home", match: (p) => p === "/" || p.startsWith("/creator") },
   { href: "/shorts", label: "xHamster", match: (p) => p.startsWith("/shorts") },
   { href: "/pinporn", label: "PinPorn", match: (p) => p.startsWith("/pinporn") },
+  { href: "/gifreels", label: "GifReels", match: (p) => p.startsWith("/gifreels") },
 ];
 
 export default function TopBar() {
