@@ -22,7 +22,12 @@ import {
 
 interface Props {
   /** API base URL; `page` is appended, e.g. "/api/feed?order=trending" */
-  apiBase: string;
+  apiBase?: string;
+  /**
+   * Custom page loader (client-side sources). When given, it
+   * replaces the apiBase fetch entirely.
+   */
+  fetchPage?: (page: number) => Promise<FeedPage>;
   emptyText?: string;
   /**
    * Home feed freshness: start at a random page, walk a rotated page
@@ -40,7 +45,7 @@ function shareUrl(reel: Reel): string {
   return reel.sourceUrl || `https://www.redgifs.com/watch/${reel.id}`;
 }
 
-export default function ReelFeed({ apiBase, emptyText, freshMode }: Props) {
+export default function ReelFeed({ apiBase, fetchPage, emptyText, freshMode }: Props) {
   const [items, setItems] = useState<Reel[]>([]);
   const [active, setActive] = useState(0);
   const [muted, setMuted] = useState(true);
@@ -149,10 +154,16 @@ export default function ReelFeed({ apiBase, emptyText, freshMode }: Props) {
           page = nextPageRef.current;
         }
         if (firstPageTried === null) firstPageTried = page;
-        const sep = apiBase.includes("?") ? "&" : "?";
-        const res = await fetch(`${apiBase}${sep}page=${page}`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = (await res.json()) as FeedPage;
+        let data: FeedPage;
+        if (fetchPage) {
+          data = await fetchPage(page);
+        } else {
+          const base = apiBase || "";
+          const sep = base.includes("?") ? "&" : "?";
+          const res = await fetch(`${base}${sep}page=${page}`);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          data = (await res.json()) as FeedPage;
+        }
         if (!freshMode) {
           nextPageRef.current = data.nextPage;
           setItems((prev) => {
@@ -197,7 +208,7 @@ export default function ReelFeed({ apiBase, emptyText, freshMode }: Props) {
       loadingRef.current = false;
       setLoading(false);
     }
-  }, [apiBase, freshMode, initFresh, persistSeen]);
+  }, [apiBase, fetchPage, freshMode, initFresh, persistSeen]);
 
   useEffect(() => {
     loadMore();

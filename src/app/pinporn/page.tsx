@@ -1,11 +1,11 @@
-import ReelFeed from "@/components/ReelFeed";
+import PinpornFeed from "@/components/PinpornFeed";
 
 export const dynamic = "force-dynamic";
 
 export default function PinpornPage() {
   return (
     <main className="feed-page">
-      <ReelFeed apiBase="/api/pinporn" emptyText="No PinPorn reels found." freshMode />
+      <PinpornFeed />
     </main>
   );
 }

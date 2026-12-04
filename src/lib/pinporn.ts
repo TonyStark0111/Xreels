@@ -1,56 +1,51 @@
 import type { FeedPage, Reel } from "./types";
-import catalog from "../data/pinporn.json";
 
 // ---------------------------------------------------------------------------
-// PinPorn (pin.porn) — snapshot catalogue, harvested from its API.
+// PinPorn (pin.porn) — LIVE aggregator, fetched in the visitor's
+// browser through a small Cloudflare Worker relay.
 //
-// Why a snapshot: pin.porn's API (pin.porn/api/videoInfo/) is open
-// from residential connections but returns 403 to datacenter
-// egress (verified from Netlify functions, and the big public
-// proxies are blocked the same way), so a live server-side feed
-// cannot work from this host. The catalogue was therefore crawled
-// once via the per-video API (/api/video/?video_id=N) into
-// src/data/pinporn.json — the same repo-files approach the
-// desi-xxx-shorts project uses. ~12k portrait shorts with real
-// titles, creators and tags.
+// Why the relay: pin.porn's API (pin.porn/api/videoInfo/) returns
+// 403 to datacenter egress (verified from Netlify functions) and
+// sends no CORS headers, so neither this site's server nor the
+// browser can call it directly. Cloudflare Workers egress passes
+// pin.porn's bot check (verified live), so the browser calls the
+// relay Worker, which fetches the API server-side and returns the
+// JSON with CORS headers. Only the small JSON goes through the
+// Worker — videos and posters load straight from pin.porn.
 //
-// Files: pin.porn/get_file/<hash>/…mp4 links 302 to the storage
-// host and play in visitors' browsers openly — verified 206
-// video/mp4 with no referer. Single rendition per video
-// (~614×1080), so sdUrl stays null and the player's quality
-// fallback serves the same file. Posters are the deterministic
-// KVS screenshot URL (180×320). No duration is published.
-// Refreshing the catalogue = re-run the crawl and replace the
-// JSON file; nothing else changes.
+// The relay only allows https://pin.porn/api/ targets (allowlist
+// in the Worker code, see README). Its address is the single
+// constant below.
 // ---------------------------------------------------------------------------
 
-interface CatalogItem {
-  id: string;
-  userName: string;
-  userId: string;
-  videoUrl: string;
-  poster: string | null;
-  tags: string[];
-}
+export const PINPORN_RELAY = "https://pinporn-relay.workers.dev";
 
-const ITEMS = catalog as unknown as CatalogItem[];
 const PER_PAGE = 20;
 
-function itemToReel(item: CatalogItem): Reel {
-  const profileUrl = item.userId
-    ? `https://pin.porn/user/${item.userId}`
-    : null;
+function itemToReel(item: any): Reel | null {
+  const link = typeof item?.link === "string" ? item.link : "";
+  if (!link.includes("/get_file/")) return null;
+  const user = item?.user || {};
+  const userName =
+    String(user?.userTitle || item?.cs?.csName || "pinporn").trim() ||
+    "pinporn";
+  const userId = user?.userId ? String(user.userId) : null;
+  const profileUrl = userId ? `https://pin.porn/user/${userId}` : null;
+  const tags: any[] = Array.isArray(item?.tags) ? item.tags : [];
   return {
-    id: item.id,
-    userName: item.userName || "pinporn",
+    id: `pp${item.id}`,
+    userName,
     avatar: null,
-    videoUrl: item.videoUrl,
+    videoUrl: link,
     sdUrl: null,
-    poster: item.poster,
+    poster: typeof item?.screen === "string" ? item.screen : null,
     width: 720,
     height: 1280,
     duration: null,
-    tags: (item.tags || []).slice(0, 6),
+    tags: tags
+      .map((t) => String(t?.tag || ""))
+      .filter(Boolean)
+      .slice(0, 6),
     views: null,
     createdAt: null,
     profileUrl,
@@ -58,16 +53,35 @@ function itemToReel(item: CatalogItem): Reel {
   };
 }
 
-export async function getPinpornFeed(page: number): Promise<FeedPage> {
+/**
+ * One feed page from the live pin.porn API, via the relay. The
+ * API randomises its selection; a random from_video cursor both
+ * varies the batch and keeps every relay URL unique.
+ */
+export async function fetchPinpornPage(page: number): Promise<FeedPage> {
   const p = Math.max(1, page || 1);
-  if (ITEMS.length === 0) throw new Error("pinporn catalogue is empty");
-  // Random sample without replacement on every call; the client's
-  // freshMode seen-skip handles repeats across the session.
-  const picked = new Set<number>();
-  const target = Math.min(PER_PAGE, ITEMS.length);
-  while (picked.size < target) {
-    picked.add(Math.floor(Math.random() * ITEMS.length));
+  const cursor = 1 + Math.floor(Math.random() * 200000);
+  const apiUrl = `https://pin.porn/api/videoInfo/?ipp=${PER_PAGE}&from_video=${cursor}`;
+  const res = await fetch(
+    `${PINPORN_RELAY}/?u=${encodeURIComponent(apiUrl)}`,
+    { cache: "no-store" },
+  );
+  if (!res.ok) throw new Error(`pinporn relay HTTP ${res.status}`);
+  const data: any = await res.json();
+  const raw: any[] = Array.isArray(data?.data) ? data.data : [];
+  const items: Reel[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    const reel = itemToReel(item);
+    if (reel && !seen.has(reel.id)) {
+      seen.add(reel.id);
+      items.push(reel);
+    }
   }
-  const items = Array.from(picked).map((i) => itemToReel(ITEMS[i]));
-  return { items, page: p, pages: null, total: ITEMS.length, nextPage: p + 1 };
+  // Shuffle so the batch order differs on every load.
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [items[i], items[j]] = [items[j], items[i]];
+  }
+  return { items, page: p, pages: null, total: null, nextPage: p + 1 };
 }
