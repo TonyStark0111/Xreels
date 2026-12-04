@@ -39,6 +39,10 @@ async function fetchText(url: string): Promise<string> {
   const res = await fetch(url, {
     headers: { "User-Agent": UA, Accept: "text/html" },
     redirect: "follow",
+    // Scraped pages must never come from Next's fetch cache — a
+    // single bad upstream response would otherwise be served for
+    // every visitor until it expires (this bit the GifReels feed).
+    cache: "no-store",
   });
   if (!res.ok) throw new Error(`xhamster HTTP ${res.status}`);
   return res.text();
@@ -159,19 +163,13 @@ async function fetchReel(url: string): Promise<Reel | null> {
 
 const pageCache = new Map<string, { at: number; data: FeedPage }>();
 
-export async function getShortsFeed(page: number): Promise<FeedPage> {
-  const p = Math.max(1, page || 1);
-  const cacheKey = `shorts:${p}`;
-  const hit = pageCache.get(cacheKey);
-  if (hit && Date.now() - hit.at < PAGE_CACHE_MS) return hit.data;
-
-  const category = CATEGORIES[(p - 1) % CATEGORIES.length];
-  const listPage = Math.floor((p - 1) / CATEGORIES.length) + 1;
+/** Collect up to PER_PAGE portrait reels from one category page. */
+async function collectFrom(category: string, listPage: number): Promise<Reel[]> {
   let links = await listingLinks(category, listPage);
   if (links.length === 0 && listPage > 1) {
+    // Past this category's end — wrap to its first page.
     links = await listingLinks(category, 1);
   }
-
   // Fetch detail pages in small parallel batches until enough
   // portrait reels are collected (or the scan limit is hit).
   const items: Reel[] = [];
@@ -182,6 +180,29 @@ export async function getShortsFeed(page: number): Promise<FeedPage> {
       if (reel && items.length < PER_PAGE) items.push(reel);
     }
   }
+  return items;
+}
+
+export async function getShortsFeed(page: number): Promise<FeedPage> {
+  const p = Math.max(1, page || 1);
+  const cacheKey = `shorts:${p}`;
+  const hit = pageCache.get(cacheKey);
+  if (hit && Date.now() - hit.at < PAGE_CACHE_MS) return hit.data;
+
+  const listPage = Math.floor((p - 1) / CATEGORIES.length) + 1;
+  const startIdx = (p - 1) % CATEGORIES.length;
+  // Rotate through the categories until one yields reels — a
+  // category whose pages are exhausted (or whose details all fail)
+  // must not end the feed while others still have shorts.
+  let items: Reel[] = [];
+  for (let k = 0; k < CATEGORIES.length; k++) {
+    try {
+      items = await collectFrom(CATEGORIES[(startIdx + k) % CATEGORIES.length], listPage);
+    } catch {
+      items = [];
+    }
+    if (items.length > 0) break;
+  }
 
   const data: FeedPage = {
     items,
@@ -190,6 +211,7 @@ export async function getShortsFeed(page: number): Promise<FeedPage> {
     total: null,
     nextPage: p + 1,
   };
-  pageCache.set(cacheKey, { at: Date.now(), data });
+  // Never pin an empty page in the cache.
+  if (items.length > 0) pageCache.set(cacheKey, { at: Date.now(), data });
   return data;
 }
