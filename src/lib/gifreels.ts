@@ -106,16 +106,7 @@ function enrich(
   return out;
 }
 
-const pageCache = new Map<string, { at: number; data: FeedPage }>();
-
-export async function getGifreelsFeed(page: number): Promise<FeedPage> {
-  const p = Math.max(1, page || 1);
-  const cacheKey = `gifreels:${p}`;
-  const hit = pageCache.get(cacheKey);
-  if (hit && Date.now() - hit.at < PAGE_CACHE_MS) return hit.data;
-
-  const section = SECTIONS[(p - 1) % SECTIONS.length];
-  const listPage = Math.floor((p - 1) / SECTIONS.length) + 1;
+async function fetchSection(section: string, listPage: number): Promise<Reel[]> {
   const url = `https://gifreels.com${section}?page=${listPage}`;
   const res = await fetch(url, {
     headers: { "User-Agent": UA, Accept: "text/html" },
@@ -128,7 +119,7 @@ export async function getGifreelsFeed(page: number): Promise<FeedPage> {
   if (!res.ok) throw new Error(`gifreels HTTP ${res.status}`);
   const html = await res.text();
 
-  const items: Reel[] = parseGrid(html).map((g) => {
+  return parseGrid(html).map((g) => {
     const extra = enrich(html, g.uid);
     const postUrl = `https://gifreels.com/gif/${g.uid}`;
     return {
@@ -148,6 +139,33 @@ export async function getGifreelsFeed(page: number): Promise<FeedPage> {
       sourceUrl: postUrl,
     };
   });
+}
+
+const pageCache = new Map<string, { at: number; data: FeedPage }>();
+
+export async function getGifreelsFeed(page: number): Promise<FeedPage> {
+  const p = Math.max(1, page || 1);
+  const cacheKey = `gifreels:${p}`;
+  const hit = pageCache.get(cacheKey);
+  if (hit && Date.now() - hit.at < PAGE_CACHE_MS) return hit.data;
+
+  const listPage = Math.floor((p - 1) / SECTIONS.length) + 1;
+  const startIdx = (p - 1) % SECTIONS.length;
+  // Some sections can come back without a parseable grid from
+  // some networks (the homepage did from Netlify's egress while
+  // /new and /explore worked) — fall through to the next section
+  // rather than serving an empty page.
+  let items: Reel[] = [];
+  let lastErr: unknown = null;
+  for (let k = 0; k < SECTIONS.length; k++) {
+    try {
+      items = await fetchSection(SECTIONS[(startIdx + k) % SECTIONS.length], listPage);
+    } catch (e) {
+      lastErr = e;
+    }
+    if (items.length > 0) break;
+  }
+  if (items.length === 0 && lastErr) throw lastErr;
 
   const data: FeedPage = {
     items,
@@ -156,6 +174,7 @@ export async function getGifreelsFeed(page: number): Promise<FeedPage> {
     total: null,
     nextPage: p + 1,
   };
-  pageCache.set(cacheKey, { at: Date.now(), data });
+  // Never pin an empty page in the cache.
+  if (items.length > 0) pageCache.set(cacheKey, { at: Date.now(), data });
   return data;
 }
