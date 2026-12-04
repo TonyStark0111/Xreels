@@ -15,6 +15,7 @@ On-site brand is the wordmark **xreels**, set in one place:
 | --- | --- | --- |
 | Home feed, Creators | **RedGIFs** public API | Server-side token from `api.redgifs.com/v2/auth/temporary` (no key/signup). The token is bound to the User-Agent **and IP** that requested it, so one fixed UA is used everywhere, the token is cached ~20h, and a 401 (`WrongSender`) triggers a fresh token + retry (up to 5 attempts — needed on hosts whose egress IP rotates). Filtering uses the `tags` parameter with `type=g` — the legacy `search_text` parameter is ignored by RedGIFs today. Videos play direct from `media.redgifs.com`. |
 | xHamster Shorts | **xHamster** (scraped, no API) | Category shorts pages (`/categories/<cat>/shorts`, ~46 links each, `?page=N`) are server-rendered; each shorts page embeds a `window.initials` JSON whose `layoutPage.momentProps` carries direct MP4 renditions on `xhcdn.com` (signed, ~24h), poster, duration and author. Portrait only — orientation comes from the poster's `s(w:…,h:…)` params (the HLS ladder string is misleading: the 240p file of a portrait moment is really 240x426). Feed rotates categories per page; built pages are cached 30 min, details 6h. Videos play direct from xhcdn (one 302 hop, then 206). |
+| PinPorn | **PinPorn** (pin.porn) open JSON API | `GET pin.porn/api/videoInfo/?ipp=20` — no key/login; the endpoint randomises every call, drawing from a ~230k-video catalogue of portrait shorts (TikTok/OnlyFans creator clips) with real titles, creator names and tags. Files are `pin.porn/get_file/<hash>/…mp4` links that 302 to the storage host and play openly (206, no referer needed); single rendition (~614×1080), posters are 180×320 KVS screenshots, no duration published. The creator chip links out to the author's pin.porn user page. |
 
 Media note: RedGIFs' CDN returns **403** for any video/poster/avatar
 requested with this site as `Referer` (hotlink protection). The app
@@ -28,6 +29,7 @@ images. Without that, reels render black.
 - `/` — home reel feed (RedGIFs trending), infinite scroll
 - `/creator/<userName>` — that creator's reels (RedGIFs user feed)
 - `/shorts` — xHamster Shorts feed (portrait moments), infinite scroll; the creator chip links out to the author's xHamster profile
+- `/pinporn` — PinPorn feed (portrait shorts, randomised upstream on every fetch), infinite scroll; the creator chip links out to the author's PinPorn profile
 
 Reel behaviour: one video fills the screen, snap-scroll, only the
 active reel plays (others pause), muted autoplay, tap the video to
@@ -45,6 +47,7 @@ no env vars.
 - `GET /api/feed?q=&order=trending|latest|best&page=`
 - `GET /api/creator?name=&page=`
 - `GET /api/shorts?page=`
+- `GET /api/pinporn?page=`
 
 ## Run locally
 

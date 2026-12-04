@@ -19,6 +19,7 @@ const QUALITY_PILLS: { value: Quality; label: string }[] = [
 const PILLS: { href: string; label: string; match: (p: string) => boolean }[] = [
   { href: "/", label: "Home", match: (p) => p === "/" || p.startsWith("/creator") },
   { href: "/shorts", label: "xHamster", match: (p) => p.startsWith("/shorts") },
+  { href: "/pinporn", label: "PinPorn", match: (p) => p.startsWith("/pinporn") },
 ];
 
 export default function TopBar() {
