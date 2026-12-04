@@ -165,6 +165,18 @@ export async function getGifreelsFeed(page: number): Promise<FeedPage> {
     }
     if (items.length > 0) break;
   }
+  if (items.length === 0 && listPage > 1) {
+    // Past the end of every section's pagination — wrap back to
+    // the first listing page so the feed never runs dry.
+    for (let k = 0; k < SECTIONS.length; k++) {
+      try {
+        items = await fetchSection(SECTIONS[k], 1);
+      } catch (e) {
+        lastErr = e;
+      }
+      if (items.length > 0) break;
+    }
+  }
   if (items.length === 0 && lastErr) throw lastErr;
 
   const data: FeedPage = {

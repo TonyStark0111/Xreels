@@ -88,6 +88,12 @@ export default function ReelFeed({ apiBase, fetchPage, emptyText, freshMode }: P
 
   const nextPageRef = useRef<number | null>(1);
   const pageQueueRef = useRef<number[] | null>(null);
+  // freshMode infinite scroll: the queue is refilled with the next
+  // block of pages whenever it runs out, and wraps back to page 1
+  // once the catalogue's real page count is passed — the feed
+  // never reaches an end point.
+  const queueTopRef = useRef(21);
+  const knownPagesRef = useRef<number | null>(null);
   const seenRef = useRef<Set<string> | null>(null);
   const loadingRef = useRef(false);
   const feedRef = useRef<HTMLDivElement>(null);
@@ -113,6 +119,7 @@ export default function ReelFeed({ apiBase, fetchPage, emptyText, freshMode }: P
     for (let p = start; p < start + 12; p++) queue.push(p);
     for (let p = 1; p < start; p++) queue.push(p);
     pageQueueRef.current = queue;
+    queueTopRef.current = start + 12; // first page not yet queued
     const seen = new Set<string>();
     try {
       const raw = window.localStorage.getItem(SEEN_KEY);
@@ -129,75 +136,111 @@ export default function ReelFeed({ apiBase, fetchPage, emptyText, freshMode }: P
     } catch {}
   }, []);
 
+  // Top the page queue up with the next block of 20 pages
+  // (rotated, so a new cycle doesn't replay in the same order).
+  // Once the block would pass the catalogue's real page count,
+  // wrap back to page 1 — combined with the seen-set reset in
+  // loadMore, the feed cycles forever instead of ending.
+  const refillQueue = useCallback(() => {
+    const queue = pageQueueRef.current;
+    if (!queue) return;
+    const known = knownPagesRef.current;
+    let start = queueTopRef.current;
+    if (known !== null && start > known) start = 1;
+    const block: number[] = [];
+    for (let p = start; p < start + 20; p++) {
+      if (known !== null && p > known) break;
+      block.push(p);
+    }
+    if (block.length === 0) {
+      const top = Math.min(20, known ?? 20);
+      for (let p = 1; p <= top; p++) block.push(p);
+      start = 1;
+    }
+    const rot =
+      block.length > 1 ? Math.floor(Math.random() * block.length) : 0;
+    queue.push(...block.slice(rot), ...block.slice(0, rot));
+    queueTopRef.current = start + block.length;
+  }, []);
+
   const loadMore = useCallback(async () => {
     if (loadingRef.current) return;
     initFresh();
     const queue = freshMode ? pageQueueRef.current : null;
     if (freshMode) {
-      if (!queue || queue.length === 0) return;
+      if (!queue) return;
+      if (queue.length === 0) refillQueue();
     } else if (nextPageRef.current === null) {
       return;
     }
     loadingRef.current = true;
     let firstPageTried: number | null = null;
     try {
-      // In freshMode, keep fetching until at least one unseen reel is
-      // appended (or the queue runs out) — a whole page can already
-      // have been shown on a previous visit.
-      for (let attempt = 0; attempt < 6; attempt++) {
-        let page: number;
-        if (freshMode) {
-          if (!queue || queue.length === 0) break;
-          page = queue.shift()!;
-        } else {
-          if (nextPageRef.current === null) break;
-          page = nextPageRef.current;
-        }
-        if (firstPageTried === null) firstPageTried = page;
-        let data: FeedPage;
-        if (fetchPage) {
-          data = await fetchPage(page);
-        } else {
-          const base = apiBase || "";
-          const sep = base.includes("?") ? "&" : "?";
-          const res = await fetch(`${base}${sep}page=${page}`);
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          data = (await res.json()) as FeedPage;
-        }
-        if (!freshMode) {
-          nextPageRef.current = data.nextPage;
-          setItems((prev) => {
-            const have = new Set(prev.map((r) => r.id));
-            return [...prev, ...data.items.filter((r) => !have.has(r.id))];
-          });
-          break;
-        }
-        // Drop queue pages beyond the real page count.
-        if (data.pages && queue) {
-          for (let i = queue.length - 1; i >= 0; i--) {
-            if (queue[i] > data.pages) queue.splice(i, 1);
-          }
-        }
-        const have = new Set(itemsRef.current.map((r) => r.id));
-        let fresh = data.items.filter(
-          (r) => !have.has(r.id) && !seenRef.current?.has(r.id),
-        );
-        if (fresh.length === 0 && data.items.length > 0 && queue && queue.length === 0) {
-          // Everything left was already seen on earlier visits —
-          // reset the seen memory and start showing them again
-          // rather than leaving an empty feed.
+      // In freshMode, keep fetching until at least one unseen reel
+      // is appended — a whole page can already have been shown on a
+      // previous visit. The queue refills forever (wrapping at the
+      // catalogue's end); if a full pass still finds nothing unseen,
+      // the seen memory is reset and one more pass runs, so the
+      // feed cycles instead of reaching an end point.
+      let appended = false;
+      for (let pass = 0; pass < 2 && !appended; pass++) {
+        if (pass === 1) {
           seenRef.current?.clear();
           persistSeen();
-          fresh = data.items.filter((r) => !have.has(r.id));
         }
-        if (fresh.length === 0) continue;
-        for (const r of fresh) seenRef.current?.add(r.id);
-        persistSeen();
-        setItems((prev) => {
-          const haveNow = new Set(prev.map((r) => r.id));
-          return [...prev, ...fresh.filter((r) => !haveNow.has(r.id))];
-        });
-        break;
+        for (let attempt = 0; attempt < 6; attempt++) {
+          let page: number;
+          if (freshMode) {
+            if (!queue) break;
+            if (queue.length === 0) refillQueue();
+            if (queue.length === 0) break;
+            page = queue.shift()!;
+          } else {
+            if (nextPageRef.current === null) break;
+            page = nextPageRef.current;
+          }
+          if (firstPageTried === null) firstPageTried = page;
+          let data: FeedPage;
+          if (fetchPage) {
+            data = await fetchPage(page);
+          } else {
+            const base = apiBase || "";
+            const sep = base.includes("?") ? "&" : "?";
+            const res = await fetch(`${base}${sep}page=${page}`);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            data = (await res.json()) as FeedPage;
+          }
+          if (!freshMode) {
+            nextPageRef.current = data.nextPage;
+            setItems((prev) => {
+              const have = new Set(prev.map((r) => r.id));
+              return [...prev, ...data.items.filter((r) => !have.has(r.id))];
+            });
+            appended = true;
+            break;
+          }
+          // Remember the real page count and drop queued pages
+          // beyond it (refills wrap to page 1 instead).
+          if (data.pages && queue) {
+            knownPagesRef.current = data.pages;
+            for (let i = queue.length - 1; i >= 0; i--) {
+              if (queue[i] > data.pages) queue.splice(i, 1);
+            }
+          }
+          const have = new Set(itemsRef.current.map((r) => r.id));
+          const fresh = data.items.filter(
+            (r) => !have.has(r.id) && !seenRef.current?.has(r.id),
+          );
+          if (fresh.length === 0) continue;
+          for (const r of fresh) seenRef.current?.add(r.id);
+          persistSeen();
+          setItems((prev) => {
+            const haveNow = new Set(prev.map((r) => r.id));
+            return [...prev, ...fresh.filter((r) => !haveNow.has(r.id))];
+          });
+          appended = true;
+          break;
+        }
       }
       setError(null);
     } catch {
@@ -208,7 +251,7 @@ export default function ReelFeed({ apiBase, fetchPage, emptyText, freshMode }: P
       loadingRef.current = false;
       setLoading(false);
     }
-  }, [apiBase, fetchPage, freshMode, initFresh, persistSeen]);
+  }, [apiBase, fetchPage, freshMode, initFresh, persistSeen, refillQueue]);
 
   useEffect(() => {
     loadMore();
@@ -286,6 +329,8 @@ export default function ReelFeed({ apiBase, fetchPage, emptyText, freshMode }: P
           onClick={() => {
             nextPageRef.current = 1;
             pageQueueRef.current = null;
+            queueTopRef.current = 21;
+            knownPagesRef.current = null;
             seenRef.current = null;
             setLoading(true);
             loadMore();
