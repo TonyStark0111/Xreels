@@ -21,6 +21,12 @@ export const metadata: Metadata = {
     statusBarStyle: "black-translucent",
     title: SITE_NAME,
   },
+  // HilltopAds site-ownership verification (meta-tag method; the
+  // verification file /3e02eaa358c0eed0c36b.txt is also in place).
+  other: {
+    "3e02eaa358c0eed0c36be70d05bc5876fd65a5c9":
+      "3e02eaa358c0eed0c36be70d05bc5876fd65a5c9",
+  },
 };
 
 export const viewport: Viewport = {
