@@ -33,6 +33,8 @@ export interface AdsConfig {
   frequency: number;
   /** Max time to wait for one network's VAST response, in ms. */
   requestTimeoutMs: number;
+  /** Seconds the feed swipe stays locked once an ad starts playing. 0 = off. */
+  lockSeconds: number;
   /** Content category the inventory is requested for. */
   contentCategory: "adult" | "mainstream";
 }
@@ -55,6 +57,7 @@ export const DEFAULT_ADS_CONFIG: AdsConfig = {
   hilltopads: { enabled: true, vastUrl: DEFAULT_HILLTOPADS_VAST_URL },
   frequency: 6,
   requestTimeoutMs: 4000,
+  lockSeconds: 5,
   contentCategory: "adult",
 };
 
@@ -104,6 +107,9 @@ function sanitize(raw: unknown): AdsConfig {
     Number.isFinite(r.requestTimeoutMs)
   ) {
     base.requestTimeoutMs = Math.min(30000, Math.max(500, Math.round(r.requestTimeoutMs)));
+  }
+  if (typeof r.lockSeconds === "number" && Number.isFinite(r.lockSeconds)) {
+    base.lockSeconds = Math.min(30, Math.max(0, Math.round(r.lockSeconds)));
   }
   if (r.contentCategory === "adult" || r.contentCategory === "mainstream") {
     base.contentCategory = r.contentCategory;

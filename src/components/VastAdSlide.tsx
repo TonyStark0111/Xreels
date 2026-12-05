@@ -17,16 +17,21 @@ import { recordStat } from "@/lib/ads/stats";
 // network per slide (guarded), so impressions are never duplicated.
 //
 // Playback follows the feed: the video only plays while this slide is
-// the active one, starts muted (autoplay policy), and the user can
-// swipe away at any time — leaving early fires the VAST "skip" event
-// when the creative provides one. Standard VAST events are tracked:
-// impression, creativeView, start, firstQuartile, midpoint,
-// thirdQuartile, complete and clicks.
+// the active one, starts muted (autoplay policy), and leaving early
+// fires the VAST "skip" event when the creative provides one. For the
+// first config.lockSeconds of playback the feed swipe is locked (the
+// parent feed blocks scrolling and shows via this slide's countdown
+// chip); the lock releases early if the ad ends or errors, so a user
+// can never be trapped. Standard VAST events are tracked: impression,
+// creativeView, start, firstQuartile, midpoint, thirdQuartile,
+// complete and clicks.
 // ---------------------------------------------------------------------------
 
 interface Props {
   active: boolean;
   config: AdsConfig;
+  /** Reports swipe-lock state changes to the parent feed. */
+  onLockChange?: (locked: boolean) => void;
 }
 
 type Status = "idle" | "loading" | "ready" | "empty";
@@ -36,17 +41,58 @@ const NETWORK_LABEL: Record<AdNetworkId, string> = {
   hilltopads: "HilltopAds",
 };
 
-export default function VastAdSlide({ active, config }: Props) {
+export default function VastAdSlide({ active, config, onLockChange }: Props) {
   const [status, setStatus] = useState<Status>("idle");
   const [ad, setAd] = useState<VastAd | null>(null);
   const [network, setNetwork] = useState<AdNetworkId | null>(null);
   const [muted, setMuted] = useState(true);
   const [progress, setProgress] = useState(0);
+  const [lockLeft, setLockLeft] = useState<number | null>(null);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const startedRef = useRef(false);
   const firedRef = useRef<Set<string>>(new Set());
   const completedRef = useRef(false);
+
+  // ---- Swipe lock ----------------------------------------------------------
+  const lockStartedRef = useRef(false);
+  const lockedRef = useRef(false);
+  const lockTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const lockChangeRef = useRef(onLockChange);
+  lockChangeRef.current = onLockChange;
+
+  function reportLock(locked: boolean) {
+    if (lockedRef.current === locked) return;
+    lockedRef.current = locked;
+    lockChangeRef.current?.(locked);
+  }
+
+  function stopLockTimer() {
+    if (lockTimerRef.current) {
+      clearInterval(lockTimerRef.current);
+      lockTimerRef.current = null;
+    }
+  }
+
+  function unlock() {
+    stopLockTimer();
+    setLockLeft(null);
+    reportLock(false);
+  }
+
+  function startLock() {
+    const secs = Math.round(config.lockSeconds ?? 0);
+    if (secs <= 0 || lockStartedRef.current) return;
+    lockStartedRef.current = true;
+    const deadline = Date.now() + secs * 1000;
+    setLockLeft(secs);
+    reportLock(true);
+    lockTimerRef.current = setInterval(() => {
+      const left = Math.ceil((deadline - Date.now()) / 1000);
+      if (left <= 0) unlock();
+      else setLockLeft(left);
+    }, 200);
+  }
 
   // ---- Waterfall: request primary, fall back once -------------------------
   useEffect(() => {
@@ -92,6 +138,7 @@ export default function VastAdSlide({ active, config }: Props) {
       video.play().catch(() => {});
     } else {
       video.pause();
+      unlock();
       // Leaving before the end counts as a skip when the creative
       // provides a skip tracker.
       if (
@@ -111,6 +158,11 @@ export default function VastAdSlide({ active, config }: Props) {
   useEffect(() => {
     const video = videoRef.current;
     return () => {
+      stopLockTimer();
+      if (lockedRef.current) {
+        lockedRef.current = false;
+        lockChangeRef.current?.(false);
+      }
       if (video) {
         try {
           video.pause();
@@ -140,6 +192,7 @@ export default function VastAdSlide({ active, config }: Props) {
       ping(ad.tracking["start"] || []);
       recordStat(network, "starts");
     }
+    startLock();
   };
 
   const onTimeUpdate = () => {
@@ -164,6 +217,7 @@ export default function VastAdSlide({ active, config }: Props) {
   };
 
   const onEnded = () => {
+    unlock();
     if (!ad || !network || completedRef.current) return;
     completedRef.current = true;
     setProgress(1);
@@ -181,6 +235,9 @@ export default function VastAdSlide({ active, config }: Props) {
   return (
     <div className="vad-fill">
       <span className="vad-chip">Sponsored</span>
+      {lockLeft !== null && lockLeft > 0 && (
+        <span className="vad-lock">🔒 Swipe unlocks in {lockLeft}s</span>
+      )}
 
       {status === "ready" && ad && (
         <>
@@ -195,6 +252,7 @@ export default function VastAdSlide({ active, config }: Props) {
             onPlay={onPlay}
             onTimeUpdate={onTimeUpdate}
             onEnded={onEnded}
+            onError={unlock}
             onClick={onClick}
           />
           <div className="vad-meta">

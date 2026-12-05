@@ -63,6 +63,7 @@ export default function ReelFeed({ apiBase, fetchPage, emptyText, freshMode }: P
   const [quality, setQualityState] = useState<Quality>("auto");
   const [resolved, setResolved] = useState<ResolvedQuality>("hd");
   const [adsConfig, setAdsConfig] = useState<AdsConfig>(DEFAULT_ADS_CONFIG);
+  const [adLocked, setAdLocked] = useState(false);
   const resumeAtRef = useRef<number | null>(null);
 
   // Advertising settings (site defaults + this browser's /admin
@@ -338,6 +339,38 @@ export default function ReelFeed({ apiBase, fetchPage, emptyText, freshMode }: P
     });
   }, [active, slideIndexById, muted, pausedId]);
 
+  // Ad swipe lock: while an ad slide reports itself locked (the
+  // first seconds of playback), block every scroll input on the feed
+  // and snap back any drift, so the user cannot swipe away until the
+  // ad slide releases the lock.
+  useEffect(() => {
+    if (!adLocked) return;
+    const feed = feedRef.current;
+    if (!feed) return;
+    const lockedTop = feed.scrollTop;
+    const block = (e: Event) => e.preventDefault();
+    const onKey = (e: KeyboardEvent) => {
+      if (["ArrowDown", "ArrowUp", "PageDown", "PageUp", " "].includes(e.key)) {
+        e.preventDefault();
+      }
+    };
+    const onScroll = () => {
+      if (Math.abs(feed.scrollTop - lockedTop) > 2) {
+        feed.scrollTop = lockedTop;
+      }
+    };
+    feed.addEventListener("touchmove", block, { passive: false });
+    feed.addEventListener("wheel", block, { passive: false });
+    feed.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("keydown", onKey);
+    return () => {
+      feed.removeEventListener("touchmove", block);
+      feed.removeEventListener("wheel", block);
+      feed.removeEventListener("scroll", onScroll);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [adLocked]);
+
   const togglePause = (reel: Reel) => {
     setPausedId((cur) => (cur === reel.id ? null : reel.id));
   };
@@ -396,7 +429,11 @@ export default function ReelFeed({ apiBase, fetchPage, emptyText, freshMode }: P
           if (slide.kind === "ad") {
             return (
               <section className="slide vad-slide" key={slide.id} data-index={i}>
-                <VastAdSlide active={i === active} config={adsConfig} />
+                <VastAdSlide
+                  active={i === active}
+                  config={adsConfig}
+                  onLockChange={setAdLocked}
+                />
               </section>
             );
           }

@@ -168,6 +168,18 @@ export default function AdminPage() {
             onChange={(e) => set({ requestTimeoutMs: Number(e.target.value) || 4000 })}
           />
         </label>
+
+        <label className="admin-row">
+          <span>Swipe lock when an ad starts playing (seconds, 0 = off)</span>
+          <input
+            className="admin-num"
+            type="number"
+            min={0}
+            max={30}
+            value={cfg.lockSeconds}
+            onChange={(e) => set({ lockSeconds: Number(e.target.value) || 0 })}
+          />
+        </label>
       </section>
 
       {NETWORKS.map((n) => {

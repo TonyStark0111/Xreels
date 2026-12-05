@@ -281,6 +281,14 @@ a { color: var(--fog); text-decoration: none; }
   background: rgba(255,255,255,.18);
 }
 .vad-progress-bar { height: 100%; background: #ff2e63; transition: width .25s linear; }
+.vad-lock {
+  position: absolute; z-index: 6;
+  top: calc(64px + env(safe-area-inset-top)); right: 12px;
+  font-size: 0.72rem; letter-spacing: 0.02em;
+  background: rgba(0,0,0,.55); color: #fff;
+  border: 1px solid rgba(255,255,255,.25);
+  padding: 4px 10px; border-radius: 999px;
+}
 .vad-note {
   position: absolute; inset: 0;
   display: grid; place-items: center;
