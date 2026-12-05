@@ -20,7 +20,11 @@ import {
 
 // ---------------------------------------------------------------------------
 // Vertical snap-scroll reel feed (TikTok/Reels style).
-// - One reel fills the screen at a time (CSS scroll-snap, 100dvh slides).
+// - One reel fills the screen at a time (CSS scroll-snap; slide height
+//   is the stable --app-h variable, NOT 100dvh — dvh changes when the
+//   mobile browser's URL bar hides/shows mid-scroll, which resizes
+//   every slide, shifts all snap points, and makes the feed land on
+//   the wrong reel when the swipe direction flips).
 // - Only the active reel plays; all others are paused (IntersectionObserver
 //   at 0.6 visibility). Videos further than one slide away get no src
 //   preload beyond their poster, to keep swiping light.
@@ -70,6 +74,38 @@ export default function ReelFeed({ apiBase, fetchPage, emptyText, freshMode }: P
   // overrides) are read once on mount.
   useEffect(() => {
     setAdsConfig(resolveAdsConfig());
+  }, []);
+
+  // Pin the feed height (--app-h) to a measured px value. Small
+  // height-only resizes are the mobile URL bar showing/hiding and
+  // must NOT resize the slides mid-scroll; only a width change
+  // (rotation) or a large height jump (WebView expand/collapse)
+  // re-measures.
+  useEffect(() => {
+    const rootEl = document.documentElement;
+    let lastW = window.innerWidth;
+    let lastH = window.innerHeight;
+    const apply = () => {
+      lastW = window.innerWidth;
+      lastH = window.innerHeight;
+      rootEl.style.setProperty("--app-h", `${lastH}px`);
+    };
+    apply();
+    const onResize = () => {
+      if (
+        window.innerWidth !== lastW ||
+        Math.abs(window.innerHeight - lastH) > 120
+      ) {
+        apply();
+      }
+    };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", apply);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("orientationchange", apply);
+      rootEl.style.removeProperty("--app-h");
+    };
   }, []);
 
   // Quality choice comes from the top-bar pills (localStorage + event).
@@ -313,11 +349,24 @@ export default function ReelFeed({ apiBase, fetchPage, emptyText, freshMode }: P
     if (!root) return;
     const observer = new IntersectionObserver(
       (entries) => {
+        // During a fast swipe several slides can report in one
+        // batch; the most visible one is the real active slide.
+        // Taking entries in delivery order can leave `active` on a
+        // stale slide after a direction flip.
+        let best: IntersectionObserverEntry | null = null;
         for (const e of entries) {
-          if (e.isIntersecting) {
-            const idx = Number((e.target as HTMLElement).dataset.index || 0);
-            setActive(idx);
+          if (
+            e.isIntersecting &&
+            (!best || e.intersectionRatio > best.intersectionRatio)
+          ) {
+            best = e;
           }
+        }
+        if (best) {
+          const idx = Number(
+            (best.target as HTMLElement).dataset.index || 0,
+          );
+          setActive(idx);
         }
       },
       { root, threshold: 0.6 },

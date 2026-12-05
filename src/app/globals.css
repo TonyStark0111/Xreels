@@ -8,6 +8,11 @@ html, body { margin: 0; padding: 0; height: 100%; }
   --ember: #ff5c4d;
   --panel: #17171d;
   --line: rgba(245, 240, 235, 0.14);
+  /* Stable feed height. ReelFeed replaces this with a measured px
+     value that ignores mobile URL-bar show/hide, so slides never
+     resize mid-scroll (a resize shifts every snap point and the
+     feed lands on the wrong reel when the swipe direction flips). */
+  --app-h: 100svh;
 }
 body {
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -103,9 +108,9 @@ a { color: var(--fog); text-decoration: none; }
 .gate-leave { font-size: 0.85rem; color: var(--fog-dim); text-decoration: underline; }
 
 /* ---------- reel feed ---------- */
-.feed-page { height: 100dvh; }
+.feed-page { height: var(--app-h); }
 .feed {
-  height: 100dvh;
+  height: var(--app-h);
   overflow-y: auto;
   scroll-snap-type: y mandatory;
   scrollbar-width: none;
@@ -114,7 +119,7 @@ a { color: var(--fog); text-decoration: none; }
 .feed::-webkit-scrollbar { display: none; }
 .slide {
   position: relative;
-  height: 100dvh;
+  height: var(--app-h);
   scroll-snap-align: start;
   scroll-snap-stop: always;
   background: #000;
@@ -193,7 +198,7 @@ a { color: var(--fog); text-decoration: none; }
 }
 .creator-heading a { color: var(--ember); }
 .feed-status {
-  height: 100dvh;
+  height: var(--app-h);
   display: grid; place-items: center;
   align-content: center; gap: 14px;
   color: var(--fog-dim);
@@ -226,11 +231,11 @@ a { color: var(--fog); text-decoration: none; }
   }
   .feed {
     width: min(420px, 100vw);
-    height: min(100dvh, 860px);
+    height: min(var(--app-h), 860px);
     border-radius: 24px;
     box-shadow: 0 0 0 1px rgba(245,240,235,.12), 0 30px 80px rgba(0,0,0,.55);
   }
-  .slide { height: min(100dvh, 860px); }
+  .slide { height: min(var(--app-h), 860px); }
   .topbar { left: 50%; transform: translateX(-50%); width: min(420px, 100vw); }
   .creator-heading { left: calc(50% - min(210px, 50vw) + 12px); }
 }
