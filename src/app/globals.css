@@ -234,3 +234,108 @@ a { color: var(--fog); text-decoration: none; }
   .topbar { left: 50%; transform: translateX(-50%); width: min(420px, 100vw); }
   .creator-heading { left: calc(50% - min(210px, 50vw) + 12px); }
 }
+
+/* ---------- sponsored VAST ad slides ---------- */
+.vad-slide {
+  background: radial-gradient(120% 90% at 50% 0%, #1c1030 0%, #0b0614 55%, #000 100%);
+}
+.vad-fill { position: absolute; inset: 0; }
+.vad-video {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+.vad-chip {
+  position: absolute; z-index: 6;
+  top: calc(64px + env(safe-area-inset-top)); left: 12px;
+  font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase;
+  background: rgba(255,255,255,.16); color: #fff;
+  padding: 3px 9px; border-radius: 999px;
+}
+.vad-meta {
+  position: absolute; z-index: 6;
+  left: 12px; right: 12px;
+  bottom: calc(30px + env(safe-area-inset-bottom));
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.vad-network { color: rgba(255,255,255,.75); font-size: 0.8rem; }
+.vad-cta {
+  background: #ff2e63; color: #fff;
+  font-size: 0.95rem; font-weight: 600;
+  padding: 10px 22px; border-radius: 999px;
+  border: 0; cursor: pointer;
+}
+.vad-mute {
+  position: absolute; z-index: 6;
+  right: 12px; bottom: calc(86px + env(safe-area-inset-bottom));
+  width: 46px; height: 46px; border-radius: 50%;
+  border: 1px solid var(--line);
+  background: rgba(20, 20, 26, 0.72); color: #fff;
+  font-size: 20px; cursor: pointer;
+  display: grid; place-items: center;
+}
+.vad-progress {
+  position: absolute; z-index: 6;
+  left: 0; right: 0; bottom: 0; height: 3px;
+  background: rgba(255,255,255,.18);
+}
+.vad-progress-bar { height: 100%; background: #ff2e63; transition: width .25s linear; }
+.vad-note {
+  position: absolute; inset: 0;
+  display: grid; place-items: center;
+  color: rgba(255,255,255,.65); font-size: 0.95rem;
+  text-align: center; padding: 24px; margin: 0;
+}
+
+/* ---------- admin dashboard ---------- */
+.admin-wrap {
+  max-width: 860px; margin: 0 auto;
+  padding: 84px 16px 48px;
+  color: var(--text, #fff);
+}
+.admin-title { font-size: 1.6rem; margin: 0 0 6px; }
+.admin-sub { color: rgba(255,255,255,.65); line-height: 1.5; margin: 6px 0 14px; }
+.admin-card {
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 14px;
+  padding: 16px;
+  margin: 0 0 16px;
+  background: rgba(255,255,255,.03);
+}
+.admin-row {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; margin: 10px 0; flex-wrap: wrap;
+}
+.admin-label { display: block; margin: 10px 0; font-size: 0.9rem; }
+.admin-input {
+  display: block; width: 100%; margin-top: 6px;
+  padding: 10px 12px; border-radius: 10px;
+  border: 1px solid rgba(255,255,255,.2);
+  background: rgba(0,0,0,.35); color: #fff;
+  font-size: 0.9rem; box-sizing: border-box;
+}
+.admin-num {
+  width: 110px; padding: 8px 10px; border-radius: 10px;
+  border: 1px solid rgba(255,255,255,.2);
+  background: rgba(0,0,0,.35); color: #fff;
+}
+.admin-toggle, .admin-pill, .admin-btn {
+  border: 1px solid rgba(255,255,255,.25);
+  background: rgba(255,255,255,.06); color: #fff;
+  padding: 8px 16px; border-radius: 999px; cursor: pointer;
+  font-size: 0.9rem;
+}
+.admin-toggle.on, .admin-pill.on { background: #ff2e63; border-color: #ff2e63; }
+.admin-pills { display: flex; gap: 8px; }
+.admin-actions { display: flex; gap: 10px; align-items: center; margin: 0 0 16px; flex-wrap: wrap; }
+.admin-btn.primary { background: #ff2e63; border-color: #ff2e63; font-weight: 600; }
+.admin-btn:disabled { opacity: .5; cursor: wait; }
+.admin-ok { color: #7ee2a8; font-size: 0.9rem; }
+.admin-err { color: #ff9d9d; font-size: 0.9rem; }
+.admin-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; overflow-x: auto; display: block; }
+.admin-table th, .admin-table td {
+  padding: 6px 8px; text-align: right; white-space: nowrap;
+  border-bottom: 1px solid rgba(255,255,255,.08);
+}
+.admin-table th:first-child, .admin-table td:first-child { text-align: left; }

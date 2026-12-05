@@ -3,6 +3,13 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FeedPage, Reel } from "@/lib/types";
+import VastAdSlide from "@/components/VastAdSlide";
+import {
+  adsAreConfigured,
+  DEFAULT_ADS_CONFIG,
+  resolveAdsConfig,
+  type AdsConfig,
+} from "@/lib/ads/config";
 import {
   QUALITY_EVENT,
   readQuality,
@@ -55,14 +62,23 @@ export default function ReelFeed({ apiBase, fetchPage, emptyText, freshMode }: P
   const [loading, setLoading] = useState(true);
   const [quality, setQualityState] = useState<Quality>("auto");
   const [resolved, setResolved] = useState<ResolvedQuality>("hd");
+  const [adsConfig, setAdsConfig] = useState<AdsConfig>(DEFAULT_ADS_CONFIG);
   const resumeAtRef = useRef<number | null>(null);
+
+  // Advertising settings (site defaults + this browser's /admin
+  // overrides) are read once on mount.
+  useEffect(() => {
+    setAdsConfig(resolveAdsConfig());
+  }, []);
 
   // Quality choice comes from the top-bar pills (localStorage + event).
   useEffect(() => {
     const apply = (q: Quality) => {
       // Remember where the current reel was, so the switch doesn't
       // restart it from zero.
-      const activeReel = itemsRef.current[activeRef.current];
+      const activeSlide = slidesRef.current[activeRef.current];
+      const activeReel =
+        activeSlide?.kind === "reel" ? activeSlide.reel : undefined;
       const video = activeReel
         ? videoRefs.current.get(activeReel.id)
         : undefined;
@@ -103,11 +119,33 @@ export default function ReelFeed({ apiBase, fetchPage, emptyText, freshMode }: P
   const activeRef = useRef(0);
   activeRef.current = active;
 
+  // The rendered list interleaves sponsored VAST ad slides between
+  // organic reels (see src/lib/ads). Ad slides are only inserted when
+  // a network is configured with a VAST URL, and they never count as
+  // organic content. `active` indexes slides, not reels.
+  type Slide = { kind: "reel"; reel: Reel } | { kind: "ad"; id: string };
+  const slides = useMemo<Slide[]>(() => {
+    if (!adsAreConfigured(adsConfig)) {
+      return items.map((reel) => ({ kind: "reel" as const, reel }));
+    }
+    const out: Slide[] = [];
+    items.forEach((reel, idx) => {
+      out.push({ kind: "reel", reel });
+      if ((idx + 1) % adsConfig.frequency === 0) {
+        out.push({ kind: "ad", id: `vad-${idx + 1}` });
+      }
+    });
+    return out;
+  }, [items, adsConfig]);
+  const slidesRef = useRef<Slide[]>([]);
+  slidesRef.current = slides;
   const slideIndexById = useMemo(() => {
     const map = new Map<string, number>();
-    items.forEach((reel, i) => map.set(reel.id, i));
+    slides.forEach((s, i) => {
+      if (s.kind === "reel") map.set(s.reel.id, i);
+    });
     return map;
-  }, [items]);
+  }, [slides]);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const showToast = useCallback((msg: string) => {
@@ -263,10 +301,10 @@ export default function ReelFeed({ apiBase, fetchPage, emptyText, freshMode }: P
     loadMore();
   }, [loadMore]);
 
-  // Load the next page when the user gets within 4 reels of the end.
+  // Load the next page when the user gets within 4 slides of the end.
   useEffect(() => {
-    if (items.length > 0 && active >= items.length - 4) loadMore();
-  }, [active, items.length, loadMore]);
+    if (items.length > 0 && active >= slides.length - 4) loadMore();
+  }, [active, items.length, slides.length, loadMore]);
 
   // Active-slide detection.
   useEffect(() => {
@@ -285,7 +323,7 @@ export default function ReelFeed({ apiBase, fetchPage, emptyText, freshMode }: P
     );
     root.querySelectorAll(".slide").forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, [items.length]);
+  }, [slides.length]);
 
   // Play only the active video; pause everything else.
   useEffect(() => {
@@ -354,7 +392,15 @@ export default function ReelFeed({ apiBase, fetchPage, emptyText, freshMode }: P
   return (
     <>
       <div className="feed" ref={feedRef}>
-        {items.map((reel, i) => {
+        {slides.map((slide, i) => {
+          if (slide.kind === "ad") {
+            return (
+              <section className="slide vad-slide" key={slide.id} data-index={i}>
+                <VastAdSlide active={i === active} config={adsConfig} />
+              </section>
+            );
+          }
+          const reel = slide.reel;
           const near = Math.abs(i - active) <= 1;
           return (
             <section className="slide" key={reel.id} data-index={i}>
