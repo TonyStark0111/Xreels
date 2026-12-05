@@ -39,10 +39,10 @@ function summarise(xml: string) {
     /<VASTAdTagURI>(?:<!\[CDATA\[)?\s*([^<\]]+)/i,
   )?.[1]?.trim();
   const mediaFiles = Array.from(
-    xml.matchAll(/<MediaFile([^>]*)>([^<]+)/g),
+    xml.matchAll(/<MediaFile([^>]*)>([\s\S]*?)<\/MediaFile>/g),
   ).map((m) => ({
     attributes: m[1].trim(),
-    src: m[2].trim(),
+    src: m[2].replace(/<!\[CDATA\[|\]\]>/g, "").trim(),
   }));
   const durations = Array.from(xml.matchAll(/<Duration>([^<]+)/g)).map(
     (m) => m[1].trim(),

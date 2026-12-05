@@ -42,7 +42,11 @@ export interface AdsConfig {
 const DEFAULT_EXOCLICK_VAST_URL =
   process.env.NEXT_PUBLIC_EXOCLICK_VAST_URL || "";
 const DEFAULT_HILLTOPADS_VAST_URL =
-  process.env.NEXT_PUBLIC_HILLTOPADS_VAST_URL || "";
+  process.env.NEXT_PUBLIC_HILLTOPADS_VAST_URL ||
+  // "Xreels VAST" zone 7694369 (HilltopAds account 407371, site 934456),
+  // issued by the panel 2026-12-05 and verified to return VAST 3.0 with
+  // portrait 404x720 MP4 creatives.
+  "https://amusedstudent.com/dfmEFmz.dkGQNhvrZqGbUV/weYmm9DuXZ/UnlBkWPuTRcM2TOkTOQXzsN/jukctSNDzHY/5MNtD1M/3-Mywx";
 
 export const DEFAULT_ADS_CONFIG: AdsConfig = {
   enabled: true,
