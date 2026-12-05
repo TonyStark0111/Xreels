@@ -133,36 +133,6 @@ a { color: var(--fog); text-decoration: none; }
   pointer-events: none;
   text-shadow: 0 2px 18px rgba(0,0,0,.7);
 }
-/* ---------- in-feed ad slides ---------- */
-.ad-slide {
-  background: radial-gradient(120% 90% at 50% 0%, #33132e 0%, #150713 55%, #000 100%);
-}
-.ad-fill {
-  position: absolute; inset: 0;
-  display: flex; align-items: center; justify-content: center;
-}
-a.ad-fill { text-decoration: none; color: inherit; }
-.ad-chip {
-  position: absolute;
-  left: 12px;
-  bottom: calc(24px + env(safe-area-inset-bottom));
-  font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase;
-  background: rgba(255,255,255,.16); color: #fff;
-  padding: 3px 9px; border-radius: 999px;
-}
-.ad-card { text-align: center; padding: 24px; max-width: 420px; }
-.ad-logo { font-size: 2.1rem; font-weight: 800; color: #fff; letter-spacing: -0.02em; }
-.ad-headline { font-size: 1.35rem; color: #fff; margin: 14px 0 8px; }
-.ad-text { color: rgba(255,255,255,.72); margin: 0; line-height: 1.45; }
-.ad-cta {
-  display: inline-block; margin-top: 20px;
-  background: #ff2e63; color: #fff;
-  font-size: 1rem; font-weight: 600;
-  padding: 12px 28px; border-radius: 999px;
-  border: 0; cursor: pointer;
-}
-.ad-net { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; }
-.ad-net ins, .ad-net iframe { max-width: 100%; }
 .slide-actions {
   position: absolute;
   right: 12px;
