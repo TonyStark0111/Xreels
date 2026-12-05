@@ -76,25 +76,30 @@ export default function ReelFeed({ apiBase, fetchPage, emptyText, freshMode }: P
     setAdsConfig(resolveAdsConfig());
   }, []);
 
-  // Pin the feed height (--app-h) to a measured px value. Small
-  // height-only resizes are the mobile URL bar showing/hiding and
-  // must NOT resize the slides mid-scroll; only a width change
-  // (rotation) or a large height jump (WebView expand/collapse)
-  // re-measures.
+  // Pin the feed height (--app-h) to a measured px value: the
+  // *visible* viewport height (visualViewport), not innerHeight —
+  // innerHeight includes the strip hidden behind the browser's
+  // bottom bar, which made slides taller than the screen and let
+  // the next reel peek in at the bottom edge. Small height-only
+  // resizes are the mobile URL bar showing/hiding and must NOT
+  // resize the slides mid-scroll; only a width change (rotation)
+  // or a large height jump (WebView expand/collapse) re-measures.
   useEffect(() => {
     const rootEl = document.documentElement;
+    const visibleH = () =>
+      Math.round(window.visualViewport?.height ?? window.innerHeight);
     let lastW = window.innerWidth;
-    let lastH = window.innerHeight;
+    let lastH = visibleH();
     const apply = () => {
       lastW = window.innerWidth;
-      lastH = window.innerHeight;
+      lastH = visibleH();
       rootEl.style.setProperty("--app-h", `${lastH}px`);
     };
     apply();
     const onResize = () => {
       if (
         window.innerWidth !== lastW ||
-        Math.abs(window.innerHeight - lastH) > 120
+        Math.abs(visibleH() - lastH) > 120
       ) {
         apply();
       }
