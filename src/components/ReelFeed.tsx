@@ -24,7 +24,11 @@ import {
 //   is the stable --app-h variable, NOT 100dvh — dvh changes when the
 //   mobile browser's URL bar hides/shows mid-scroll, which resizes
 //   every slide, shifts all snap points, and makes the feed land on
-//   the wrong reel when the swipe direction flips).
+//   the wrong reel when the swipe direction flips. --app-h IS
+//   re-measured when the bar shows/hides, but only once the feed is
+//   at rest, and the feed is re-snapped to the active slide —
+//   freezing it entirely left slides shorter than the screen, so
+//   the next reel peeked in at the bottom.)
 // - Only the active reel plays; all others are paused (IntersectionObserver
 //   at 0.6 visibility). Videos further than one slide away get no src
 //   preload beyond their poster, to keep swiping light.
@@ -68,6 +72,9 @@ export default function ReelFeed({ apiBase, fetchPage, emptyText, freshMode }: P
   const [resolved, setResolved] = useState<ResolvedQuality>("hd");
   const [adsConfig, setAdsConfig] = useState<AdsConfig>(DEFAULT_ADS_CONFIG);
   const [adLocked, setAdLocked] = useState(false);
+  // Scroll position the ad swipe-lock holds (shared with the height
+  // effect below, so a height change can keep the lock aligned).
+  const lockTopRef = useRef(0);
   const resumeAtRef = useRef<number | null>(null);
 
   // Advertising settings (site defaults + this browser's /admin
@@ -80,35 +87,81 @@ export default function ReelFeed({ apiBase, fetchPage, emptyText, freshMode }: P
   // *visible* viewport height (visualViewport), not innerHeight —
   // innerHeight includes the strip hidden behind the browser's
   // bottom bar, which made slides taller than the screen and let
-  // the next reel peek in at the bottom edge. Small height-only
-  // resizes are the mobile URL bar showing/hiding and must NOT
-  // resize the slides mid-scroll; only a width change (rotation)
-  // or a large height jump (WebView expand/collapse) re-measures.
+  // the next reel peek in at the bottom edge.
+  //
+  // The height is NOT frozen: when Chrome's URL bar hides, the
+  // viewport grows (~56px) and a frozen height leaves slides
+  // shorter than the screen, so the next reel peeks in at the
+  // bottom (the bug in the 2026-12-05 screenshot). So a height
+  // change IS applied — but only when the feed is at rest, and the
+  // feed is re-snapped to the active slide at the new height, so
+  // the snap points never move under a swipe (that was the
+  // direction-flip jump bug). A change that arrives mid-swipe is
+  // held as pending and applied 200ms after scrolling stops.
+  // visualViewport 'resize' is the event that fires when the URL
+  // bar shows/hides; window 'resize' alone does not always fire.
   useEffect(() => {
     const rootEl = document.documentElement;
+    const feedEl = () => feedRef.current;
     const visibleH = () =>
       Math.round(window.visualViewport?.height ?? window.innerHeight);
     let lastW = window.innerWidth;
     let lastH = visibleH();
-    const apply = () => {
+    let scrolling = false;
+    let pendingH: number | null = null;
+    let settleTimer: ReturnType<typeof setTimeout> | null = null;
+    const apply = (h: number) => {
       lastW = window.innerWidth;
-      lastH = visibleH();
-      rootEl.style.setProperty("--app-h", `${lastH}px`);
-    };
-    apply();
-    const onResize = () => {
-      if (
-        window.innerWidth !== lastW ||
-        Math.abs(visibleH() - lastH) > 120
-      ) {
-        apply();
+      lastH = h;
+      rootEl.style.setProperty("--app-h", `${h}px`);
+      // Re-align the feed to the active slide at the new height.
+      // lockTopRef keeps the ad swipe-lock consistent if a lock
+      // is holding the scroll position.
+      const feed = feedEl();
+      if (feed) {
+        const top = activeRef.current * h;
+        feed.scrollTop = top;
+        lockTopRef.current = top;
       }
     };
-    window.addEventListener("resize", onResize);
-    window.addEventListener("orientationchange", apply);
+    const noteScroll = () => {
+      scrolling = true;
+      if (settleTimer) clearTimeout(settleTimer);
+      settleTimer = setTimeout(() => {
+        scrolling = false;
+        if (pendingH !== null) {
+          const h = pendingH;
+          pendingH = null;
+          apply(h);
+        }
+      }, 200);
+    };
+    const onViewport = () => {
+      const h = visibleH();
+      if (Math.abs(h - lastH) <= 2) return;
+      // A width change (rotation) always applies immediately; a
+      // height-only change waits for the feed to settle.
+      if (window.innerWidth !== lastW || !scrolling) {
+        apply(h);
+      } else {
+        pendingH = h;
+      }
+    };
+    const onOrientation = () => apply(visibleH());
+    apply(lastH);
+    const feed = feedEl();
+    feed?.addEventListener("scroll", noteScroll, { passive: true });
+    feed?.addEventListener("touchstart", noteScroll, { passive: true });
+    window.addEventListener("resize", onViewport);
+    window.addEventListener("orientationchange", onOrientation);
+    window.visualViewport?.addEventListener("resize", onViewport);
     return () => {
-      window.removeEventListener("resize", onResize);
-      window.removeEventListener("orientationchange", apply);
+      feed?.removeEventListener("scroll", noteScroll);
+      feed?.removeEventListener("touchstart", noteScroll);
+      window.removeEventListener("resize", onViewport);
+      window.removeEventListener("orientationchange", onOrientation);
+      window.visualViewport?.removeEventListener("resize", onViewport);
+      if (settleTimer) clearTimeout(settleTimer);
       rootEl.style.removeProperty("--app-h");
     };
   }, []);
@@ -401,7 +454,7 @@ export default function ReelFeed({ apiBase, fetchPage, emptyText, freshMode }: P
     if (!adLocked) return;
     const feed = feedRef.current;
     if (!feed) return;
-    const lockedTop = feed.scrollTop;
+    lockTopRef.current = feed.scrollTop;
     const block = (e: Event) => e.preventDefault();
     const onKey = (e: KeyboardEvent) => {
       if (["ArrowDown", "ArrowUp", "PageDown", "PageUp", " "].includes(e.key)) {
@@ -409,8 +462,8 @@ export default function ReelFeed({ apiBase, fetchPage, emptyText, freshMode }: P
       }
     };
     const onScroll = () => {
-      if (Math.abs(feed.scrollTop - lockedTop) > 2) {
-        feed.scrollTop = lockedTop;
+      if (Math.abs(feed.scrollTop - lockTopRef.current) > 2) {
+        feed.scrollTop = lockTopRef.current;
       }
     };
     feed.addEventListener("touchmove", block, { passive: false });

@@ -9,9 +9,9 @@ html, body { margin: 0; padding: 0; height: 100%; }
   --panel: #17171d;
   --line: rgba(245, 240, 235, 0.14);
   /* Stable feed height. ReelFeed replaces this with a measured px
-     value that ignores mobile URL-bar show/hide, so slides never
-     resize mid-scroll (a resize shifts every snap point and the
-     feed lands on the wrong reel when the swipe direction flips). */
+     value, re-measured when the mobile URL bar shows/hides and the
+     feed re-snapped to the active slide, so slides never resize
+     mid-scroll and never leave a gap at the bottom. */
   --app-h: 100svh;
 }
 body {
