@@ -1,4 +1,4 @@
-# XReels — adult vertical reels PWA
+# XReels — adults vertical reels PWA
 
 A TikTok/Reels-style adult video site in the pattern of xreel.app:
 full-screen 18+ age gate, then a vertical snap-scroll reel feed with
