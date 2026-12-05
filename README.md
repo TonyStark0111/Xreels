@@ -50,6 +50,18 @@ no env vars.
 - `GET /api/creator?name=&page=`
 - `GET /api/shorts?page=`
 - `GET /api/gifreels?page=`
+
+## In-feed ads
+
+The feed inserts an ad slide after every N reels (the xreel.app
+pattern), configured in `src/lib/ads.ts`: `AD_EVERY_N` (default 8),
+`AD_MODE` — `house` (own promo slide; the button shares the site,
+or opens `HOUSE_AD_URL` when set), `smartlink` (promo slide that
+taps out to `AD_SMARTLINK_URL`), or `network` (the zone snippet of
+an ad network — ExoClick, JuicyAds, TrafficStars — pasted verbatim
+into `AD_NETWORK_SNIPPET` and injected when the slide becomes
+visible). If the chosen mode has no link/code yet, the slot falls
+back to the house promo instead of showing a blank slide.
 - PinPorn has no server route — the browser calls the relay Worker directly (see the source table).
 
 ## Run locally

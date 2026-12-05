@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FeedPage, Reel } from "@/lib/types";
+import AdSlide from "@/components/AdSlide";
+import { AD_ENABLED, AD_EVERY_N } from "@/lib/ads";
 import {
   QUALITY_EVENT,
   readQuality,
@@ -62,7 +64,9 @@ export default function ReelFeed({ apiBase, fetchPage, emptyText, freshMode }: P
     const apply = (q: Quality) => {
       // Remember where the current reel was, so the switch doesn't
       // restart it from zero.
-      const activeReel = itemsRef.current[activeRef.current];
+      const activeSlide = slidesRef.current[activeRef.current];
+      const activeReel =
+        activeSlide?.kind === "reel" ? activeSlide.reel : undefined;
       const video = activeReel
         ? videoRefs.current.get(activeReel.id)
         : undefined;
@@ -102,6 +106,29 @@ export default function ReelFeed({ apiBase, fetchPage, emptyText, freshMode }: P
   itemsRef.current = items;
   const activeRef = useRef(0);
   activeRef.current = active;
+
+  // The rendered list interleaves ad slides between reels (see
+  // src/lib/ads.ts). `active` indexes slides, not reels.
+  type Slide = { kind: "reel"; reel: Reel } | { kind: "ad"; id: string };
+  const slides = useMemo<Slide[]>(() => {
+    const out: Slide[] = [];
+    items.forEach((reel, idx) => {
+      out.push({ kind: "reel", reel });
+      if (AD_ENABLED && AD_EVERY_N > 0 && (idx + 1) % AD_EVERY_N === 0) {
+        out.push({ kind: "ad", id: `ad-${idx + 1}` });
+      }
+    });
+    return out;
+  }, [items]);
+  const slidesRef = useRef<Slide[]>([]);
+  slidesRef.current = slides;
+  const slideIndexById = useMemo(() => {
+    const map = new Map<string, number>();
+    slides.forEach((s, i) => {
+      if (s.kind === "reel") map.set(s.reel.id, i);
+    });
+    return map;
+  }, [slides]);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const showToast = useCallback((msg: string) => {
@@ -257,10 +284,10 @@ export default function ReelFeed({ apiBase, fetchPage, emptyText, freshMode }: P
     loadMore();
   }, [loadMore]);
 
-  // Load the next page when the user gets within 4 reels of the end.
+  // Load the next page when the user gets within 4 slides of the end.
   useEffect(() => {
-    if (items.length > 0 && active >= items.length - 4) loadMore();
-  }, [active, items.length, loadMore]);
+    if (items.length > 0 && active >= slides.length - 4) loadMore();
+  }, [active, items.length, slides.length, loadMore]);
 
   // Active-slide detection.
   useEffect(() => {
@@ -279,12 +306,12 @@ export default function ReelFeed({ apiBase, fetchPage, emptyText, freshMode }: P
     );
     root.querySelectorAll(".slide").forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, [items.length]);
+  }, [slides.length]);
 
   // Play only the active video; pause everything else.
   useEffect(() => {
     videoRefs.current.forEach((video, id) => {
-      const idx = items.findIndex((r) => r.id === id);
+      const idx = slideIndexById.get(id) ?? -1;
       if (idx === active && pausedId !== id) {
         video.muted = muted;
         video.play().catch(() => {});
@@ -292,7 +319,7 @@ export default function ReelFeed({ apiBase, fetchPage, emptyText, freshMode }: P
         video.pause();
       }
     });
-  }, [active, items, muted, pausedId]);
+  }, [active, slideIndexById, muted, pausedId]);
 
   const togglePause = (reel: Reel) => {
     setPausedId((cur) => (cur === reel.id ? null : reel.id));
@@ -348,7 +375,15 @@ export default function ReelFeed({ apiBase, fetchPage, emptyText, freshMode }: P
   return (
     <>
       <div className="feed" ref={feedRef}>
-        {items.map((reel, i) => {
+        {slides.map((slide, i) => {
+          if (slide.kind === "ad") {
+            return (
+              <section className="slide ad-slide" key={slide.id} data-index={i}>
+                <AdSlide active={i === active} />
+              </section>
+            );
+          }
+          const reel = slide.reel;
           const near = Math.abs(i - active) <= 1;
           return (
             <section className="slide" key={reel.id} data-index={i}>
