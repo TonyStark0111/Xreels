@@ -52,6 +52,9 @@ export default function AdSlide({ active }: { active: boolean }) {
   const netRef = useRef<HTMLDivElement>(null);
   const injectedRef = useRef(false);
   const [shared, setShared] = useState(false);
+  // If the network returns no ad for this slide, fall back to the
+  // house promo rather than leaving a blank slide.
+  const [noFill, setNoFill] = useState(false);
 
   useEffect(() => {
     if (mode !== "network" || !active || injectedRef.current) return;
@@ -59,6 +62,14 @@ export default function AdSlide({ active }: { active: boolean }) {
     if (!box) return;
     injectedRef.current = true;
     injectSnippet(box, AD_NETWORK_SNIPPET);
+    const timer = setTimeout(() => {
+      const ins = box.querySelector("ins");
+      const filled =
+        !!box.querySelector("iframe") ||
+        (!!ins && ins.childElementCount > 0);
+      if (!filled) setNoFill(true);
+    }, 4000);
+    return () => clearTimeout(timer);
   }, [mode, active]);
 
   const onShare = async () => {
@@ -78,7 +89,7 @@ export default function AdSlide({ active }: { active: boolean }) {
     }
   };
 
-  if (mode === "network") {
+  if (mode === "network" && !noFill) {
     return (
       <div className="ad-fill">
         <span className="ad-chip">Ad</span>
@@ -94,7 +105,7 @@ export default function AdSlide({ active }: { active: boolean }) {
         <div className="ad-logo">{SITE_NAME}</div>
         <h2 className="ad-headline">{PROMO_HEADLINE}</h2>
         <p className="ad-text">{PROMO_TEXT}</p>
-        {mode === "house" && !HOUSE_AD_URL ? (
+        {(mode === "house" || noFill) && !HOUSE_AD_URL ? (
           <button type="button" className="ad-cta" onClick={onShare}>
             {shared ? "Link copied" : "Share xreels"}
           </button>

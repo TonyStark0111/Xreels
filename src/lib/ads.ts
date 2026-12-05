@@ -18,7 +18,7 @@ export const AD_ENABLED = true;
 /** Insert one ad slide after every N reels. */
 export const AD_EVERY_N = 8;
 
-export const AD_MODE: "house" | "smartlink" | "network" = "house";
+export const AD_MODE: "house" | "smartlink" | "network" = "network";
 
 /** Dating smartlink (mode "smartlink"). Paste your link here. */
 export const AD_SMARTLINK_URL = "";
@@ -27,8 +27,12 @@ export const AD_SMARTLINK_URL = "";
  * Ad-network zone code (mode "network"). Paste the network's full
  * snippet exactly as given (script tags and all) — it is injected
  * into the ad slide when the slide becomes visible.
+ * Current: ExoClick "Xreels Feed" Recommendation Widget, zone 6121524
+ * (created 2026-12-05).
  */
-export const AD_NETWORK_SNIPPET = "";
+export const AD_NETWORK_SNIPPET = `<script async type="application/javascript" src="https://a.magsrv.com/ad-provider.js"></script>
+<ins class="eas6a97888e20" data-zoneid="6121524"></ins>
+<script>(AdProvider = window.AdProvider || []).push({"serve": {}});</script>`;
 
 // House / smartlink promo slide content.
 export const PROMO_HEADLINE = "Enjoying the reels?";
