@@ -27,7 +27,7 @@ const TOKEN_TTL_MS = 20 * 60 * 60 * 1000; // temporary tokens live ~24h
 async function fetchToken(): Promise<string> {
   const res = await fetch(`${API}/auth/temporary`, {
     headers: { "User-Agent": UA },
-    cache: "no-store",
+    next: { revalidate: 0 },
   });
   if (!res.ok) throw new Error(`RedGIFs auth failed: HTTP ${res.status}`);
   const data = (await res.json()) as { token?: string };
@@ -55,7 +55,7 @@ async function apiGet(path: string): Promise<any> {
     const token = await getToken(attempt > 0);
     const res = await fetch(`${API}${path}`, {
       headers: { "User-Agent": UA, Authorization: `Bearer ${token}` },
-      cache: "no-store",
+      next: { revalidate: 0 },
     });
     if (res.status === 401) {
       lastStatus = res.status;

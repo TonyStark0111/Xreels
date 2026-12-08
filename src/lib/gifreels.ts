@@ -114,7 +114,7 @@ async function fetchSection(section: string, listPage: number): Promise<Reel[]> 
     // Scraped listings must never come from Next's fetch cache —
     // a single bad upstream response would otherwise be served
     // for every visitor until it expires.
-    cache: "no-store",
+    next: { revalidate: 0 },
   });
   if (!res.ok) throw new Error(`gifreels HTTP ${res.status}`);
   const html = await res.text();

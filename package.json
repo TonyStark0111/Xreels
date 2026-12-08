@@ -1,1 +1,29 @@
-{"dependencies":{"next":"14.2.35","react":"18.3.1","react-dom":"18.3.1"},"description":"Adult vertical reels PWA (Xreel-type): RedGIFs reel feeds + XDesiX blue films. Hosts nothing, no database, no env vars.","devDependencies":{"@types/node":"^20.14.0","@types/react":"^18.3.3","@types/react-dom":"^18.3.0","typescript":"^5.5.0"},"engines":{"node":">=18"},"name":"xreel-clone","private":true,"scripts":{"build":"next build","dev":"next dev","start":"next start"},"version":"1.0.0"}
+{
+  "dependencies": {
+    "next": "14.2.35",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "description": "Adult vertical reels PWA (Xreel-type): RedGIFs reel feeds + XDesiX blue films. Hosts nothing, no database, no env vars.",
+  "devDependencies": {
+    "@cloudflare/next-on-pages": "^1.12.1",
+    "@types/node": "^20.14.0",
+    "@types/react": "^18.3.3",
+    "@types/react-dom": "^18.3.0",
+    "typescript": "^5.5.0",
+    "vercel": "^35.2.1"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "name": "xreel-clone",
+  "private": true,
+  "scripts": {
+    "build": "next build",
+    "dev": "next dev",
+    "start": "next start",
+    "pages:build": "npx @cloudflare/next-on-pages",
+    "pages:dev": "npx wrangler pages dev .vercel/output/static --compatibility-date=2024-11-01 --compatibility-flag=nodejs_compat"
+  },
+  "version": "1.0.0"
+}

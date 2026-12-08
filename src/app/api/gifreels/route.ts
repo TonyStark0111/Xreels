@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { getGifreelsFeed } from "@/lib/gifreels";
 
 export const dynamic = "force-dynamic";
+// Edge runtime so the same source also builds for Cloudflare Pages
+// (@cloudflare/next-on-pages). All handlers here are fetch-only.
+export const runtime = "edge";
 
 // GifReels feed. Items are shuffled per response like the other
 // feeds, and no-store keeps the CDN from pinning one order for

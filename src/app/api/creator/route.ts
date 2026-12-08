@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCreatorFeed } from "@/lib/redgifs";
 
 export const dynamic = "force-dynamic";
+// Edge runtime so the same source also builds for Cloudflare Pages
+// (@cloudflare/next-on-pages). All handlers here are fetch-only.
+export const runtime = "edge";
 
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;

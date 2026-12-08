@@ -42,7 +42,7 @@ async function fetchText(url: string): Promise<string> {
     // Scraped pages must never come from Next's fetch cache — a
     // single bad upstream response would otherwise be served for
     // every visitor until it expires (this bit the GifReels feed).
-    cache: "no-store",
+    next: { revalidate: 0 },
   });
   if (!res.ok) throw new Error(`xhamster HTTP ${res.status}`);
   return res.text();

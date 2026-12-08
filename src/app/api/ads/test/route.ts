@@ -11,6 +11,9 @@ import { NextRequest, NextResponse } from "next/server";
 // ---------------------------------------------------------------------------
 
 export const dynamic = "force-dynamic";
+// Edge runtime so the same source also builds for Cloudflare Pages
+// (@cloudflare/next-on-pages). All handlers here are fetch-only.
+export const runtime = "edge";
 
 const UA =
   "Mozilla/5.0 (Linux; Android 13; Pixel 7 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";
@@ -20,7 +23,7 @@ async function fetchText(url: string, timeoutMs: number): Promise<string> {
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(url, {
-      cache: "no-store",
+      next: { revalidate: 0 },
       signal: controller.signal,
       headers: { "User-Agent": UA, Accept: "application/xml,text/xml,*/*" },
     });

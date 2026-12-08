@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { getShortsFeed } from "@/lib/xhamster";
 
 export const dynamic = "force-dynamic";
+// Edge runtime so the same source also builds for Cloudflare Pages
+// (@cloudflare/next-on-pages). All handlers here are fetch-only.
+export const runtime = "edge";
 
 // xHamster Shorts feed (portrait moments only). Items are shuffled
 // per response like the home feed, and no-store keeps the CDN from
