@@ -62,10 +62,16 @@ function xhStreamsFromHtml(html: string): { tpl: string; streams: StreamOption[]
   const seenQ = new Set<string>();
   const opts: StreamOption[] = [];
   for (const part of multi.split(",")) {
-    const label = part.split(":")[1]?.trim();
-    if (!label || !/^\d+p$/.test(label) || seenQ.has(label)) continue;
+    // The token after the dimensions is the exact string that replaces
+    // _TPL_ in the URL. Usually a plain "480p", but some CDN assignments
+    // suffix it ("480p.7700b") — those URLs are valid too (verified
+    // 2026-12-10), so keep the raw token for the URL and the plain
+    // \d+p part as the display label.
+    const rawLabel = part.split(":")[1]?.trim();
+    const label = rawLabel?.match(/^(\d+p)/)?.[1];
+    if (!rawLabel || !label || seenQ.has(label)) continue;
     seenQ.add(label);
-    opts.push({ label, url: tplRaw.replace("_TPL_", label) });
+    opts.push({ label, url: tplRaw.replace("_TPL_", rawLabel) });
   }
   opts.sort((a, b) => parseInt(a.label) - parseInt(b.label));
   return opts.length ? { tpl: tplRaw, streams: opts } : null;
